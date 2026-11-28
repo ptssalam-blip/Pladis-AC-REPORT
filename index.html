@@ -70,11 +70,12 @@ input[type=text],input[type=month],select{width:100%;padding:10px;font:inherit;c
  </div>
  <button class="btn alt" id="open" style="margin-top:0">+ Select units from list (<span id="tot"></span> units)</button>
  <div id="units" style="margin-top:14px"></div>
+ <div id="st" class="hint" style="margin:0 0 10px"></div>
  <button class="btn alt" id="save">Save report</button>
  <div class="two"><button class="btn" id="genpdf">Download PDF</button><button class="btn alt" id="gendoc">Download Word</button></div>
  <h2 style="font-size:17px;margin:26px 0 6px">Previous reports</h2><div id="hist"></div>
- <p class="hint">Saved reports stay in this browser on this phone. Open the page in the same browser each time.</p>
- <p class="hint">Photos stay on this phone and are not uploaded. Do not close the page before saving the PDF.</p>
+ <p class="hint">Everything is saved automatically on this phone while you work. Open the page in the same browser each time.</p>
+ <p class="hint">Photos stay on this phone and are not uploaded.</p>
 </div>
 <div id="pick">
  <div class="hd"><b>Select units</b>
@@ -102,7 +103,7 @@ function frs(){
  while(d.getMonth()===m){if(d.getDay()===5)out.push(new Date(d));d.setDate(d.getDate()+1)}
  var box=$('fridays');box.innerHTML='';
  out.forEach(function(f){var b=document.createElement('button');b.textContent=fmt(f);
-  b.onclick=function(){date=f;$('quarter').value=qlabel(f);[].forEach.call(box.children,function(c){c.classList.remove('on')});b.classList.add('on')};box.appendChild(b)});
+  b.onclick=function(){date=f;$('quarter').value=qlabel(f);[].forEach.call(box.children,function(c){c.classList.remove('on')});b.classList.add('on');if(!quiet)switchDate()};box.appendChild(b)});
  var t=new Date(),p=out.filter(function(f){return f<=t}).pop()||out[0];if(p)box.children[out.indexOf(p)].click()}
 function shrink(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
  var s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;
@@ -116,14 +117,14 @@ function draw(){
   el.innerHTML='<div class="uh"><div><b>'+u.n+'. '+esc(u.loc)+'</b><br><span>'+esc(u.st)+'</span></div><button aria-label="Remove">×</button></div><select></select><div class="pics"></div>';
   var s=el.querySelector('select');
   Object.keys(TYPES).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=k+' – '+TYPES[k];if(u.tp===k)o.selected=true;s.appendChild(o)});
-  s.onchange=function(){u.tp=s.value};
-  el.querySelector('button').onclick=function(){sel.splice(i,1);draw()};
+  s.onchange=function(){u.tp=s.value;touch()};
+  el.querySelector('button').onclick=function(){sel.splice(i,1);touch();draw()};
   var pics=el.querySelector('.pics');
   [['a','Photo 1 (Before) 📷'],['b','Photo 2 (After) 📷']].forEach(function(k){
    var l=document.createElement('label');l.className='slot';
    l.innerHTML=u[k[0]]?'<img src="'+u[k[0]]+'">':'<span>'+k[1]+'</span>';
    var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
-   inp.onchange=function(){if(inp.files[0])shrink(inp.files[0],function(d){u[k[0]]=d;draw()})};
+   inp.onchange=function(){if(inp.files[0])shrink(inp.files[0],function(d){u[k[0]]=d;touch();draw()})};
    l.appendChild(inp);pics.appendChild(l)});
   box.appendChild(el)})}
 function parse(s){var o=[];s.split(/[,\s]+/).forEach(function(t){var m=t.match(/^(\d+)-(\d+)$/);if(m){for(var i=+m[1];i<=+m[2];i++)o.push(i)}else if(/^\d+$/.test(t))o.push(+t)});return o}
@@ -143,7 +144,7 @@ $('q').oninput=list;
 $('ser').oninput=function(){chk={};parse($('ser').value).forEach(function(n){chk[n]=true});list()};
 $('pa').onclick=function(){
  UNITS.forEach(function(u){if(chk[u[0]]&&!added(u[0])&&!DM[u[0]])sel.push({n:u[0],loc:u[1],st:u[2],tp:defType(u[2]),a:'',b:''})});
- sel.sort(function(a,b){return a.n-b.n});$('pick').classList.remove('open');draw()};
+ sel.sort(function(a,b){return a.n-b.n});$('pick').classList.remove('open');touch();draw()};
 function loadImg(s){return new Promise(function(r){if(!s)return r(null);var i=new Image();i.onload=function(){r(i)};i.onerror=function(){r(null)};i.src=s})}
 function crop(im,w,h){if(!im)return null;var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.imageSmoothingQuality='high';
  var r=w/h,sw=im.width,sh=im.height,sx=0,sy=0;if(sw/sh>r){var nw=sh*r;sx=(sw-nw)/2;sw=nw}else{var nh=sw/r;sy=(sh-nh)/2;sh=nh}
@@ -278,11 +279,17 @@ function idb(){return DBP||(DBP=new Promise(function(res,rej){try{var r=indexedD
 function tx2(st,mode,fn){return idb().then(function(d){return new Promise(function(res,rej){var t=d.transaction(st,mode),q=fn(t);t.oncomplete=function(){res(q&&q.result)};t.onerror=t.onabort=function(){rej(t.error||new Error('Storage error'))}})})}
 function doneMap(){var m={},q=$('quarter').value,cid=date?iso(date):'';META.forEach(function(r){if(r.id===cid||r.ql!==q)return;r.nums.forEach(function(n){m[n]=r.id})});return m}
 function loadMeta(){return tx2(['meta'],'readonly',function(t){return t.objectStore('meta').getAll()}).then(function(a){META=a.sort(function(x,y){return x.id<y.id?1:-1});hist()}).catch(function(){META=[];hist()})}
-function saveCur(){if(!date||!sel.length)return Promise.resolve(false);
- var id=iso(date),q=$('quarter').value,rec={id:id,ql:q,ok:$('done').checked,units:sel},meta={id:id,ql:q,count:sel.length,nums:sel.map(function(u){return u.n})};
- return tx2(['reports','meta'],'readwrite',function(t){t.objectStore('reports').put(rec);t.objectStore('meta').put(meta)}).then(loadMeta).then(function(){return true})}
+var tm=null,pend=null,quiet=false;
+function stt(m){$('st').textContent=m}
+function commit(r){var meta={id:r.id,ql:r.ql,count:r.units.length,nums:r.units.map(function(u){return u.n})};
+ return tx2(['reports','meta'],'readwrite',function(t){if(r.units.length){t.objectStore('reports').put(r);t.objectStore('meta').put(meta)}else{t.objectStore('reports').delete(r.id);t.objectStore('meta').delete(r.id)}}).then(loadMeta)}
+function touch(){if(!date)return;pend={id:iso(date),ql:$('quarter').value,ok:$('done').checked,units:sel};clearTimeout(tm);stt('Saving…');tm=setTimeout(flush,700)}
+function flush(){clearTimeout(tm);var r=pend;pend=null;if(!r)return Promise.resolve();
+ return commit(r).then(function(){stt('Saved automatically ✓ '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}).catch(function(){stt('Auto-save is not available in this browser. Download the PDF to keep your work.')})}
+function saveCur(){if(!date||!sel.length)return Promise.resolve(false);clearTimeout(tm);pend=null;return commit({id:iso(date),ql:$('quarter').value,ok:$('done').checked,units:sel}).then(function(){return true})}
+function switchDate(){return flush().then(function(){return tx2(['reports'],'readonly',function(t){return t.objectStore('reports').get(iso(date))})}).then(function(r){if(r){sel=r.units;$('quarter').value=r.ql;$('done').checked=r.ok}else{sel=[]}draw()}).catch(function(){})}
 function selectDate(d){$('month').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');frs();
- var hit=[].filter.call($('fridays').children,function(b){return b.textContent===fmt(d)})[0];if(hit)hit.click();else date=d}
+ var hit=[].filter.call($('fridays').children,function(b){return b.textContent===fmt(d)})[0];quiet=true;if(hit)hit.click();else date=d;quiet=false}
 function openRep(id){return tx2(['reports'],'readonly',function(t){return t.objectStore('reports').get(id)}).then(function(r){
  if(!r)throw new Error('Report not found');sel=r.units;selectDate(parseIso(r.id));$('quarter').value=r.ql;$('done').checked=r.ok;draw();return r})}
 function delRep(id){if(!confirm('Delete the saved report of '+fmt(parseIso(id))+'? Its units become available again.'))return;
@@ -303,7 +310,7 @@ run('genpdf',makePdf);run('gendoc',makeDocx);
 $('lp').src=LOGO.p;$('la').src=LOGO.a;$('tot').textContent=UNITS.length;
 var n=new Date();$('month').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');
 $('month').onchange=function(){date=null;frs()};
-frs();draw();loadMeta();
+$('quarter').oninput=touch;$('done').onchange=touch;document.addEventListener('visibilitychange',function(){if(document.hidden)flush()});frs();draw();loadMeta();
 </script>
 </body>
 </html>
