@@ -71,8 +71,8 @@ input[type=text],input[type=month],select{width:100%;padding:10px;font:inherit;c
  <button class="btn alt" id="open" style="margin-top:0">+ Select units from list (<span id="tot"></span> units)</button>
  <div id="units" style="margin-top:14px"></div>
  <div id="st" class="hint" style="margin:0 0 10px"></div>
- <button class="btn alt" id="save">Save report</button>
- <div class="two"><button class="btn" id="genpdf">Download PDF</button><button class="btn alt" id="gendoc">Download Word</button></div>
+ <button class="btn" id="share">Share PDF</button>
+ <div class="two"><button class="btn alt" id="genpdf">Download PDF</button><button class="btn alt" id="gendoc">Download Word</button></div>
  <h2 style="font-size:17px;margin:26px 0 6px">Previous reports</h2><div id="hist"></div>
  <p class="hint">Everything is saved automatically on this phone while you work. Open the page in the same browser each time.</p>
  <p class="hint">Photos stay on this phone and are not uploaded.</p>
@@ -223,7 +223,7 @@ async function makePdf(o){
  }
  var pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
  pages.forEach(function(d,i){if(i)pdf.addPage();pdf.addImage(d,'JPEG',0,0,210,297)});
- await save(fname('pdf'),pdf.output('blob'))}
+ var bl=pdf.output('blob');if(o.share)await shareFile(fname('pdf'),bl);else await save(fname('pdf'),bl)}
 async function makeDocx(o){
  var D=window.docx;if(!D)throw new Error('Word library did not load. Check internet and reload.');
  var P=D.Paragraph,R=D.TextRun,I=D.ImageRun,T=D.Table,TR=D.TableRow,TC=D.TableCell,AL=D.AlignmentType,WT=D.WidthType;
@@ -283,7 +283,7 @@ var tm=null,pend=null,quiet=false;
 function stt(m){$('st').textContent=m}
 function commit(r){var meta={id:r.id,ql:r.ql,count:r.units.length,nums:r.units.map(function(u){return u.n})};
  return tx2(['reports','meta'],'readwrite',function(t){if(r.units.length){t.objectStore('reports').put(r);t.objectStore('meta').put(meta)}else{t.objectStore('reports').delete(r.id);t.objectStore('meta').delete(r.id)}}).then(loadMeta)}
-function touch(){if(!date)return;pend={id:iso(date),ql:$('quarter').value,ok:$('done').checked,units:sel};clearTimeout(tm);stt('Saving…');tm=setTimeout(flush,700)}
+function touch(){ps=null;$('share').textContent='Share PDF';if(!date)return;pend={id:iso(date),ql:$('quarter').value,ok:$('done').checked,units:sel};clearTimeout(tm);stt('Saving…');tm=setTimeout(flush,700)}
 function flush(){clearTimeout(tm);var r=pend;pend=null;if(!r)return Promise.resolve();
  return commit(r).then(function(){stt('Saved automatically ✓ '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}).catch(function(){stt('Auto-save is not available in this browser. Download the PDF to keep your work.')})}
 function saveCur(){if(!date||!sel.length)return Promise.resolve(false);clearTimeout(tm);pend=null;return commit({id:iso(date),ql:$('quarter').value,ok:$('done').checked,units:sel}).then(function(){return true})}
@@ -294,7 +294,7 @@ function openRep(id){return tx2(['reports'],'readonly',function(t){return t.obje
  if(!r)throw new Error('Report not found');sel=r.units;selectDate(parseIso(r.id));$('quarter').value=r.ql;$('done').checked=r.ok;draw();return r})}
 function delRep(id){if(!confirm('Delete the saved report of '+fmt(parseIso(id))+'? Its units become available again.'))return;
  tx2(['reports','meta'],'readwrite',function(t){t.objectStore('reports').delete(id);t.objectStore('meta').delete(id)}).then(loadMeta).catch(function(e){alert('Could not delete: '+e.message)})}
-function hist(){var b=$('hist');if(!META.length){b.innerHTML='<div class="empty">No saved reports yet. A report is saved when you download it or tap “Save report”.</div>';return}
+function hist(){var b=$('hist');if(!META.length){b.innerHTML='<div class="empty">No saved reports yet. A report is saved when you download it.</div>';return}
  var h='',last='';META.forEach(function(r){var d=parseIso(r.id),m=MN[d.getMonth()]+' '+d.getFullYear();
   if(m!==last){h+='<div class="mh">'+m+'</div>';last=m}
   h+='<div class="hr" data-id="'+r.id+'"><div><b>'+fmt(d)+'</b><br><span>Quarter '+esc(r.ql)+' · '+r.count+' units</span></div><div class="hb"><button data-a="open">Open</button><button data-a="pdf">PDF</button><button data-a="doc">Word</button><button data-a="del" aria-label="Delete">×</button></div></div>'});
@@ -304,8 +304,16 @@ function hist(){var b=$('hist');if(!META.length){b.innerHTML='<div class="empty"
   var old=x.textContent;x.textContent='…';
   openRep(id).then(function(){if(a==='open'){window.scrollTo(0,0);return}return prep().then(function(o){return o&&(a==='pdf'?makePdf(o):makeDocx(o))})})
    .catch(function(e){if(!e||e.code!=='declined')alert('Could not open report: '+((e&&e.message)||e))}).then(function(){x.textContent=old})}})}
-$('save').onclick=function(){if(!date){alert('Select the service date');return}if(!sel.length){alert('Select at least one unit');return}
- saveCur().then(function(){alert('Report saved')}).catch(function(e){alert('Saving is not available here: '+((e&&e.message)||e))})};
+var ps=null,SH='Share PDF';
+async function shareFile(name,blob){var f=new File([blob],name,{type:'application/pdf'});
+ if(!(navigator.canShare&&navigator.canShare({files:[f]}))){await save(name,blob);alert('Sharing is not available in this browser. The PDF was saved; send it from Downloads/Files.');return}
+ try{await navigator.share({files:[f],title:'AC Cleaning Report'});ps=null;$('share').textContent=SH}
+ catch(e){if(e&&e.name==='AbortError')return;if(e&&e.name==='NotAllowedError'){ps={name:name,blob:blob};$('share').textContent='Report ready – tap to share';return}throw e}}
+$('share').onclick=async function(){var b=$('share');
+ if(ps){try{await navigator.share({files:[new File([ps.blob],ps.name,{type:'application/pdf'})],title:'AC Cleaning Report'});ps=null;b.textContent=SH}catch(e){if(!e||e.name!=='AbortError')alert('Could not share: '+((e&&e.message)||e))}return}
+ b.textContent='Preparing…';b.disabled=true;
+ try{var o=await prep();if(o){try{await saveCur()}catch(e){}o.share=true;await makePdf(o)}}catch(e){if(!e||(e.code!=='declined'&&e.name!=='AbortError'))alert('Could not share: '+((e&&e.message)||e))}
+ b.disabled=false;if(!ps)b.textContent=SH};
 run('genpdf',makePdf);run('gendoc',makeDocx);
 $('lp').src=LOGO.p;$('la').src=LOGO.a;$('tot').textContent=UNITS.length;
 var n=new Date();$('month').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');
