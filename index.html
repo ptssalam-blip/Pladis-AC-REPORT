@@ -41,8 +41,8 @@ input[type=text],input[type=month],select{width:100%;padding:10px;font:inherit;c
 .btn:disabled{opacity:.6}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mh{font-weight:700;color:var(--acc);margin:14px 0 6px}
-.hr{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
-.hr span{color:var(--mute);font-size:13px}.hb{display:flex;gap:6px}
+.hr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.hr span{color:var(--mute);font-size:13px}.hb{display:flex;gap:6px;flex-wrap:wrap}
 .hb button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:7px 10px;font:inherit;font-size:14px}
 .empty{color:var(--mute);text-align:center;padding:18px 8px}
 #pick{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:20;padding-top:env(safe-area-inset-top,0px)}
@@ -73,8 +73,11 @@ input[type=text],input[type=month],select{width:100%;padding:10px;font:inherit;c
  <div id="st" class="hint" style="margin:0 0 10px"></div>
  <button class="btn" id="share">Share PDF</button>
  <div class="two"><button class="btn alt" id="genpdf">Download PDF</button><button class="btn alt" id="gendoc">Download Word</button></div>
- <h2 style="font-size:17px;margin:26px 0 6px">Previous reports</h2><div id="hist"></div>
+ <h2 style="font-size:17px;margin:26px 0 6px">Previous reports</h2>
+ <div id="hist"></div>
  <p class="hint">Everything is saved automatically on this phone while you work. Open the page in the same browser each time.</p>
+ <h2 style="font-size:17px;margin:26px 0 6px">Monthly report</h2>
+ <div class="panel"><label class="l">Month</label><input id="mm" type="month"><div class="two" style="margin-top:10px"><button class="btn" id="mshare" style="margin:0">Share monthly PDF</button><button class="btn alt" id="mdl" style="margin:0">Download monthly PDF</button></div><p class="hint" id="minfo"></p></div>
  <p class="hint">Photos stay on this phone and are not uploaded.</p>
 </div>
 <div id="pick">
@@ -172,19 +175,23 @@ var TCOL={'Evaporator Unit':'#0e9488','Condensing Unit':'#ea7a1a','Package AC Un
 function rr(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()}
 function gr(x,a,b,c,d,c1,c2){var g=x.createLinearGradient(a,b,c,d);g.addColorStop(0,c1);g.addColorStop(1,c2);return g}
 function card(x,im,X,Y,h,al){var w=im.width*h/im.height,p=14,cw=w+2*p,cx=al==='r'?X-cw:X;x.fillStyle='#fff';rr(x,cx,Y,cw,h+2*p,14);x.fill();x.drawImage(im,cx+p,Y+p,w,h);return cw}
-async function makePdf(o){
- var pages=[],per=2,tw=W-2*M,np=Math.ceil(sel.length/per);
- var mk=function(){var c=document.createElement('canvas');c.width=W*S;c.height=H*S;var x=c.getContext('2d');x.scale(S,S);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);return [c,x]};
- var a=mk(),c=a[0],x=a[1];
+function mkc(sc){var c=document.createElement('canvas');c.width=W*sc;c.height=H*sc;var x=c.getContext('2d');x.scale(sc,sc);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);return [c,x]}
+function hdrBand(x,o){x.fillStyle=gr(x,0,0,W,150,NAVY,BLUE);x.fillRect(0,0,W,150);x.fillStyle=RED;x.fillRect(0,150,W,6);
+ if(o.lp)card(x,o.lp,M,28,58,'l');if(o.la)card(x,o.la,W-M,28,58,'r');
+ x.fillStyle='#fff';x.textAlign='center';x.font='bold 27px '+F;x.fillText('AC CLEANING SERVICE – FIELD SERVICE REPORT',W/2,72);x.fillStyle='#d6e6fa';x.font='23px '+F;x.fillText('Pladis Arabia Food Manufacturing Company',W/2,108)}
+function ftrBand(x,pno){x.fillStyle=NAVY;x.fillRect(0,H-56,W,56);x.fillStyle='#fff';x.font='20px '+F;x.textAlign='center';x.fillText('Maintenance Division – Aamko Engineering',W/2,H-22);
+ x.fillStyle=RED;x.beginPath();x.arc(W-M-14,H-28,19,0,7);x.fill();x.fillStyle='#fff';x.font='bold 20px '+F;x.fillText(String(pno),W-M-14,H-21)}
+function coverPg(o,sc,mon,l2,sub,cards){
+ var a=mkc(sc),c=a[0],x=a[1];
  x.fillStyle='#f4f7fb';x.fillRect(0,0,W,H);
  x.fillStyle=gr(x,0,0,W,900,NAVY,BLUE);x.beginPath();x.moveTo(0,0);x.lineTo(W,0);x.lineTo(W,860);x.lineTo(0,1060);x.closePath();x.fill();
  x.fillStyle=RED;x.beginPath();x.moveTo(0,1060);x.lineTo(W,860);x.lineTo(W,886);x.lineTo(0,1086);x.closePath();x.fill();
  x.globalAlpha=.07;x.fillStyle='#fff';[[1050,230,300],[1180,560,170],[800,40,120]].forEach(function(q){x.beginPath();x.arc(q[0],q[1],q[2],0,7);x.fill()});x.globalAlpha=1;
- card(x,o.lp,80,80,100,'l');if(o.la)card(x,o.la,W-80,80,100,'r');
- x.fillStyle='#ff5a6b';x.fillRect(80,400,110,8);x.fillStyle='#fff';x.textAlign='left';x.font='bold 100px '+F;x.fillText('AC CLEANING',80,520);x.fillText('SERVICE REPORT',80,630);
- x.font='54px '+F;x.fillStyle='#bcd7f5';x.fillText(o.mon,80,720);x.font='bold 36px '+F;x.fillStyle='#fff';x.fillText('Pladis Arabia Food Manufacturing Company',80,790);x.font='26px '+F;x.fillStyle='#bcd7f5';x.fillText('Field Service Report',80,834);
+ if(o.lp)card(x,o.lp,80,80,100,'l');if(o.la)card(x,o.la,W-80,80,100,'r');
+ x.fillStyle='#ff5a6b';x.fillRect(80,400,110,8);x.fillStyle='#fff';x.textAlign='left';x.font='bold 100px '+F;x.fillText('AC CLEANING',80,520);x.fillText(l2,80,630);
+ x.font='54px '+F;x.fillStyle='#bcd7f5';x.fillText(mon,80,720);x.font='bold 36px '+F;x.fillStyle='#fff';x.fillText('Pladis Arabia Food Manufacturing Company',80,790);x.font='26px '+F;x.fillStyle='#bcd7f5';x.fillText(sub,80,834);
  var cw=(W-160-60)/3;
- [['Quarter',o.ql,BLUE],['Service date',fmt(date),RED],['Units serviced',String(sel.length),GREEN]].forEach(function(r,i){var X=80+i*(cw+30);
+ cards.forEach(function(r,i){var X=80+i*(cw+30);
   x.fillStyle=r[2];rr(x,X,1150,cw,170,18);x.fill();x.fillStyle='rgba(255,255,255,.85)';x.font='24px '+F;x.fillText(r[0],X+26,1200);
   x.fillStyle='#fff';x.font='bold '+(r[1].length>12?28:56)+'px '+F;x.fillText(r[1],X+26,1272)});
  x.fillStyle='#fff';rr(x,80,1350,W-160,300,18);x.fill();x.strokeStyle='#d3dbe5';x.lineWidth=2;x.stroke();
@@ -192,37 +199,50 @@ async function makePdf(o){
  Object.keys(TYPES).forEach(function(k,i){var yy=1450+i*40;x.fillStyle=TCOL[k];x.beginPath();x.arc(120,yy-7,10,0,7);x.fill();x.fillStyle='#1b2733';x.font='bold 22px '+F;x.fillText(k,146,yy);x.font='22px '+F;x.fillText(TYPES[k],410,yy)});
  x.fillStyle=RED;x.fillRect(0,1660,W,5);
  x.textAlign='center';x.fillStyle=NAVY;x.font='bold 26px '+F;x.fillText('Maintenance Division – Aamko Engineering',W/2,1706);x.fillStyle='#5d6c76';x.font='20px '+F;x.fillText('MEP Solutions',W/2,1736);
- pages.push(c.toDataURL('image/jpeg',.9));
- for(var p=0;p<np;p++){
-  var b=mk();c=b[0];x=b[1];
-  x.fillStyle=gr(x,0,0,W,150,NAVY,BLUE);x.fillRect(0,0,W,150);x.fillStyle=RED;x.fillRect(0,150,W,6);
-  if(o.lp)card(x,o.lp,M,28,58,'l');if(o.la)card(x,o.la,W-M,28,58,'r');
-  x.fillStyle='#fff';x.textAlign='center';x.font='bold 27px '+F;x.fillText('AC CLEANING SERVICE – FIELD SERVICE REPORT',W/2,72);x.fillStyle='#d6e6fa';x.font='23px '+F;x.fillText('Pladis Arabia Food Manufacturing Company',W/2,108);
-  var iw=(tw-32)/3;
-  [['Date',fmt(date),BLUE],['Quarter',o.ql,RED],['Job Completed',null,GREEN]].forEach(function(r,i){var X=M+i*(iw+16);
-   x.fillStyle='#fff';rr(x,X,184,iw,84,12);x.fill();x.strokeStyle='#d3dbe5';x.lineWidth=2;x.stroke();x.fillStyle=r[2];x.fillRect(X,198,8,56);
-   x.textAlign='left';x.fillStyle='#6a7a89';x.font='18px '+F;x.fillText(r[0],X+26,214);
-   if(r[1]){x.fillStyle=NAVY;x.font='bold 26px '+F;x.fillText(r[1],X+26,250)}
-   else{x.fillStyle=o.ok?GREEN:RED;rr(x,X+26,224,o.ok?100:88,36,18);x.fill();x.fillStyle='#fff';x.font='bold 22px '+F;x.fillText(o.ok?'YES  ✓':'NO  ✗',X+46,249)}});
-  for(var k=0;k<per;k++){
-   var i=p*per+k;if(i>=sel.length)break;
-   var u=sel[i],y0=300+k*654,pw=(tw-8)/2,col=TCOL[u.tp];
-   x.fillStyle=gr(x,M,0,M+tw,0,NAVY,BLUE);rr(x,M,y0,tw,56,12);x.fill();
-   x.fillStyle=RED;x.beginPath();x.arc(M+36,y0+28,22,0,7);x.fill();x.fillStyle='#fff';x.textAlign='center';x.font='bold 22px '+F;x.fillText(String(u.n),M+36,y0+36);
-   x.textAlign='left';x.font='bold 26px '+F;x.fillText('Photo Report: '+u.loc,M+74,y0+37);
-   x.font='bold 19px '+F;var cwd=x.measureText(u.tp).width+36;x.fillStyle=col;rr(x,M+tw-cwd-14,y0+11,cwd,34,17);x.fill();x.fillStyle='#fff';x.textAlign='center';x.fillText(u.tp,M+tw-14-cwd/2,y0+35);
-   [0,1].forEach(function(j){var X=M+j*(pw+8),Y=y0+60;x.fillStyle='#e8edf3';x.fillRect(X,Y,pw,530);if(o.pi[i][j])x.drawImage(o.pi[i][j],X,Y,pw,530);
-    x.strokeStyle='#c3cedb';x.lineWidth=2;x.strokeRect(X,Y,pw,530);
-    });
-   x.fillStyle=col+'26';rr(x,M,y0+594,tw,44,10);x.fill();x.fillStyle=col;x.fillRect(M,y0+594,10,44);
-   x.fillStyle='#1b2733';x.textAlign='center';x.font='bold 22px '+F;x.fillText('✓  '+TYPES[u.tp],W/2,y0+624);
-  }
-  x.fillStyle=NAVY;x.fillRect(0,H-56,W,56);x.fillStyle='#fff';x.font='20px '+F;x.textAlign='center';x.fillText('Maintenance Division – Aamko Engineering',W/2,H-22);
-  x.fillStyle=RED;x.beginPath();x.arc(W-M-14,H-28,19,0,7);x.fill();x.fillStyle='#fff';x.font='bold 20px '+F;x.fillText(String(p+1),W-M-14,H-21);
-  pages.push(c.toDataURL('image/jpeg',.88));
+ return c}
+function contentPg(o,sc,wk,i0,imgs,pno){
+ var a=mkc(sc),c=a[0],x=a[1],tw=W-2*M,per=2;hdrBand(x,o);
+ var iw=(tw-32)/3;
+ [['Date',fmt(wk.date),BLUE],['Quarter',wk.ql,RED],['Job Completed',null,GREEN]].forEach(function(r,i){var X=M+i*(iw+16);
+  x.fillStyle='#fff';rr(x,X,184,iw,84,12);x.fill();x.strokeStyle='#d3dbe5';x.lineWidth=2;x.stroke();x.fillStyle=r[2];x.fillRect(X,198,8,56);
+  x.textAlign='left';x.fillStyle='#6a7a89';x.font='18px '+F;x.fillText(r[0],X+26,214);
+  if(r[1]){x.fillStyle=NAVY;x.font='bold 26px '+F;x.fillText(r[1],X+26,250)}
+  else{x.fillStyle=wk.ok?GREEN:RED;rr(x,X+26,224,wk.ok?100:88,36,18);x.fill();x.fillStyle='#fff';x.font='bold 22px '+F;x.fillText(wk.ok?'YES  ✓':'NO  ✗',X+46,249)}});
+ for(var k=0;k<per;k++){
+  var i=i0+k;if(i>=wk.units.length)break;
+  var u=wk.units[i],y0=300+k*654,pw=(tw-8)/2,col=TCOL[u.tp]||BLUE,im=imgs[k]||[null,null];
+  x.fillStyle=gr(x,M,0,M+tw,0,NAVY,BLUE);rr(x,M,y0,tw,56,12);x.fill();
+  x.fillStyle=RED;x.beginPath();x.arc(M+36,y0+28,22,0,7);x.fill();x.fillStyle='#fff';x.textAlign='center';x.font='bold 22px '+F;x.fillText(String(u.n),M+36,y0+36);
+  x.textAlign='left';x.font='bold 26px '+F;x.fillText('Photo Report: '+u.loc,M+74,y0+37);
+  x.font='bold 19px '+F;var cwd=x.measureText(u.tp).width+36;x.fillStyle=col;rr(x,M+tw-cwd-14,y0+11,cwd,34,17);x.fill();x.fillStyle='#fff';x.textAlign='center';x.fillText(u.tp,M+tw-14-cwd/2,y0+35);
+  [0,1].forEach(function(j){var X=M+j*(pw+8),Y=y0+60;x.fillStyle='#e8edf3';x.fillRect(X,Y,pw,530);if(im[j])x.drawImage(im[j],X,Y,pw,530);x.strokeStyle='#c3cedb';x.lineWidth=2;x.strokeRect(X,Y,pw,530)});
+  x.fillStyle=col+'26';rr(x,M,y0+594,tw,44,10);x.fill();x.fillStyle=col;x.fillRect(M,y0+594,10,44);
+  x.fillStyle='#1b2733';x.textAlign='center';x.font='bold 22px '+F;x.fillText('✓  '+(TYPES[u.tp]||''),W/2,y0+624);
  }
- var pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
- pages.forEach(function(d,i){if(i)pdf.addPage();pdf.addImage(d,'JPEG',0,0,210,297)});
+ ftrBand(x,pno);return c}
+function wrapT(x,s,w){var ws=s.split(' '),L=[],cur='';ws.forEach(function(wd){var t=cur?cur+' '+wd:wd;if(x.measureText(t).width>w&&cur){L.push(cur);cur=wd}else cur=t});if(cur)L.push(cur);return L}
+function rng(a){a=a.slice().sort(function(p,q){return p-q});var o=[],i=0;while(i<a.length){var j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i+1?a[i]+'–'+a[j]:j>i?a[i]+', '+a[j]:''+a[i]);i=j+1}return o.join(', ')}
+function summaryPgs(o,sc,info,pn){
+ var out=[],x,c,y,tw=W-2*M;
+ var newPg=function(first){var a=mkc(sc);c=a[0];x=a[1];hdrBand(x,o);y=200;
+  if(first){x.textAlign='left';x.fillStyle=NAVY;x.font='bold 42px '+F;x.fillText('Monthly Summary – '+info.mon,M,y+40);x.fillStyle='#6a7a89';x.font='24px '+F;x.fillText('Quarter '+info.ql,M,y+82);y+=112;
+   var iw=(tw-32)/3;[['Service days',String(info.days),BLUE],['Units serviced',String(info.units),RED],['Quarter progress',info.qd+' / '+UNITS.length+' units',GREEN]].forEach(function(r,i){var X=M+i*(iw+16);
+    x.fillStyle='#fff';rr(x,X,y,iw,84,12);x.fill();x.strokeStyle='#d3dbe5';x.lineWidth=2;x.stroke();x.fillStyle=r[2];x.fillRect(X,y+14,8,56);
+    x.textAlign='left';x.fillStyle='#6a7a89';x.font='18px '+F;x.fillText(r[0],X+26,y+30);x.fillStyle=NAVY;x.font='bold 26px '+F;x.fillText(r[1],X+26,y+66)});y+=116}
+  x.fillStyle=NAVY;x.fillRect(M,y,tw,50);x.fillStyle='#fff';x.font='bold 22px '+F;x.textAlign='left';x.fillText('Service date',M+16,y+33);x.fillText('Units',M+330,y+33);x.fillText('Unit serial numbers',M+450,y+33);y+=50};
+ var close=function(){ftrBand(x,pn.v++);out.push(c)};
+ newPg(true);
+ info.rows.forEach(function(r,i){x.font='22px '+F;var L=wrapT(x,r.txt,tw-470),h=Math.max(60,L.length*32+26);
+  if(y+h>H-90){close();newPg(false)}
+  x.fillStyle=r.pend?'#fdeaec':(i%2?'#fff':'#eef3f9');x.fillRect(M,y,tw,h);x.strokeStyle='#d3dbe5';x.lineWidth=1;x.strokeRect(M,y,tw,h);
+  x.textAlign='left';x.fillStyle=r.pend?RED:NAVY;x.font='bold 22px '+F;x.fillText(r.a,M+16,y+38);x.fillText(r.b,M+330,y+38);x.fillStyle='#1b2733';x.font='22px '+F;L.forEach(function(l,k){x.fillText(l,M+450,y+38+k*32)});y+=h});
+ if(info.pre){x.fillStyle='#6a7a89';x.font='20px '+F;x.textAlign='left';x.fillText('* Recorded before the app was used (no photos).',M,Math.min(y+36,H-80))}
+ close();return out}
+async function makePdf(o){
+ var wk={date:date,ql:o.ql,ok:o.ok,units:sel},pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),first=true;
+ var add=function(c,q){var d=c.toDataURL('image/jpeg',q);if(!first)pdf.addPage();first=false;pdf.addImage(d,'JPEG',0,0,210,297)};
+ add(coverPg(o,S,o.mon,'SERVICE REPORT','Field Service Report',[['Quarter',o.ql,BLUE],['Service date',fmt(date),RED],['Units serviced',String(sel.length),GREEN]]),.9);
+ for(var p=0;p*2<sel.length;p++)add(contentPg(o,S,wk,p*2,[o.pi[p*2],o.pi[p*2+1]],p+1),.88);
  var bl=pdf.output('blob');if(o.share)await shareFile(fname('pdf'),bl);else await save(fname('pdf'),bl)}
 async function makeDocx(o){
  var D=window.docx;if(!D)throw new Error('Word library did not load. Check internet and reload.');
@@ -277,34 +297,80 @@ function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'
 function parseIso(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
 function idb(){return DBP||(DBP=new Promise(function(res,rej){try{var r=indexedDB.open('pladis-ac-reports',1);r.onupgradeneeded=function(){['reports','meta'].forEach(function(n){r.result.createObjectStore(n,{keyPath:'id'})})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}}))}
 function tx2(st,mode,fn){return idb().then(function(d){return new Promise(function(res,rej){var t=d.transaction(st,mode),q=fn(t);t.oncomplete=function(){res(q&&q.result)};t.onerror=t.onabort=function(){rej(t.error||new Error('Storage error'))}})})}
-function doneMap(){var m={},q=$('quarter').value,cid=date?iso(date):'';META.forEach(function(r){if(r.id===cid||r.ql!==q)return;r.nums.forEach(function(n){m[n]=r.id})});return m}
+function doneMap(){var m={},q=$('quarter').value,cid=date?iso(date):'';META.forEach(function(r){if(r.id===cid||r.ql!==q)return;r.nums.forEach(function(n){m[n]=r.id})});PRE.forEach(function(p){if(qlabel(parseIso(p.d))===q)p.n.forEach(function(n){m[n]=p.d})});return m}
 function loadMeta(){return tx2(['meta'],'readonly',function(t){return t.objectStore('meta').getAll()}).then(function(a){META=a.sort(function(x,y){return x.id<y.id?1:-1});hist()}).catch(function(){META=[];hist()})}
 var tm=null,pend=null,quiet=false;
 function fixT(a){a.forEach(function(u){if(u.st==='Free stand'&&u.tp==='Package AC Unit')u.tp='Free Stand AC'});return a}
 function stt(m){$('st').textContent=m}
-function commit(r){var meta={id:r.id,ql:r.ql,count:r.units.length,nums:r.units.map(function(u){return u.n})};
+function commit(r){var meta={id:r.id,ql:r.ql,count:r.units.length,nums:r.units.map(function(u){return u.n}),pre:!!r.pre};
  return tx2(['reports','meta'],'readwrite',function(t){if(r.units.length){t.objectStore('reports').put(r);t.objectStore('meta').put(meta)}else{t.objectStore('reports').delete(r.id);t.objectStore('meta').delete(r.id)}}).then(loadMeta)}
 function touch(){ps=null;$('share').textContent='Share PDF';if(!date)return;pend={id:iso(date),ql:$('quarter').value,ok:$('done').checked,units:sel};clearTimeout(tm);stt('Saving…');tm=setTimeout(flush,700)}
 function flush(){clearTimeout(tm);var r=pend;pend=null;if(!r)return Promise.resolve();
  return commit(r).then(function(){stt('Saved automatically ✓ '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}).catch(function(){stt('Auto-save is not available in this browser. Download the PDF to keep your work.')})}
 function saveCur(){if(!date||!sel.length)return Promise.resolve(false);clearTimeout(tm);pend=null;return commit({id:iso(date),ql:$('quarter').value,ok:$('done').checked,units:sel}).then(function(){return true})}
-function switchDate(){return flush().then(function(){return tx2(['reports'],'readonly',function(t){return t.objectStore('reports').get(iso(date))})}).then(function(r){if(r){sel=fixT(r.units);$('quarter').value=r.ql;$('done').checked=r.ok}else{sel=[]}draw()}).catch(function(){})}
+function switchDate(){return flush().then(function(){return tx2(['reports'],'readonly',function(t){return t.objectStore('reports').get(iso(date))})}).then(function(r){if(r&&!r.pre){sel=fixT(r.units);$('quarter').value=r.ql;$('done').checked=r.ok}else{sel=[]}draw()}).catch(function(){})}
 function selectDate(d){$('month').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');frs();
  var hit=[].filter.call($('fridays').children,function(b){return b.textContent===fmt(d)})[0];quiet=true;if(hit)hit.click();else date=d;quiet=false}
 function openRep(id){return tx2(['reports'],'readonly',function(t){return t.objectStore('reports').get(id)}).then(function(r){
  if(!r)throw new Error('Report not found');sel=fixT(r.units);selectDate(parseIso(r.id));$('quarter').value=r.ql;$('done').checked=r.ok;draw();return r})}
 function delRep(id){if(!confirm('Delete the saved report of '+fmt(parseIso(id))+'? Its units become available again.'))return;
  tx2(['reports','meta'],'readwrite',function(t){t.objectStore('reports').delete(id);t.objectStore('meta').delete(id)}).then(loadMeta).catch(function(e){alert('Could not delete: '+e.message)})}
-function hist(){var b=$('hist');if(!META.length){b.innerHTML='<div class="empty">No saved reports yet. A report is saved when you download it.</div>';return}
- var h='',last='';META.forEach(function(r){var d=parseIso(r.id),m=MN[d.getMonth()]+' '+d.getFullYear();
+var PRE=[];
+function allRows(){return META.map(function(r){return {id:r.id,ql:r.ql,count:r.count,nums:r.nums,pre:!!r.pre}}).concat(PRE.map(function(p){return {id:p.d,ql:qlabel(parseIso(p.d)),count:p.n.length,nums:p.n,pre:true,fixed:true}})).sort(function(x,y){return x.id<y.id?1:-1})}
+function minfo(){var el=$('minfo');if(!el)return;var ym=$('mm').value;if(!ym){el.textContent='';return}
+ var n=allRows().filter(function(r){return r.id.slice(0,7)===ym});
+ el.textContent=n.length?n.length+' weekly record(s) found for this month ('+n.filter(function(r){return !r.pre}).length+' with photos).':'No reports found for this month yet. Import the technician’s files first.'}
+function hist(){var b=$('hist'),L=allRows();
+ if(!L.length){b.innerHTML='<div class="empty">No saved reports yet. Reports are saved automatically while you work.</div>';minfo();return}
+ var h='',last='';L.forEach(function(r){var d=parseIso(r.id),m=MN[d.getMonth()]+' '+d.getFullYear();
   if(m!==last){h+='<div class="mh">'+m+'</div>';last=m}
-  h+='<div class="hr" data-id="'+r.id+'"><div><b>'+fmt(d)+'</b><br><span>Quarter '+esc(r.ql)+' · '+r.count+' units</span></div><div class="hb"><button data-a="open">Open</button><button data-a="pdf">PDF</button><button data-a="doc">Word</button><button data-a="del" aria-label="Delete">×</button></div></div>'});
+  h+='<div class="hr" data-id="'+r.id+'"><div><b>'+fmt(d)+'</b><br><span>Quarter '+esc(r.ql)+' · '+r.count+' units'+(r.pre?' · earlier record, no photos':'')+'</span></div>'+(r.fixed?'':'<div class="hb">'+(r.pre?'':'<button data-a="open">Open</button><button data-a="pdf">PDF</button><button data-a="doc">Word</button>')+'<button data-a="del" aria-label="Delete">×</button></div>')+'</div>'});
  b.innerHTML=h;
  [].forEach.call(b.querySelectorAll('button'),function(x){x.onclick=function(){var id=x.parentNode.parentNode.dataset.id,a=x.dataset.a;
   if(a==='del')return delRep(id);
   var old=x.textContent;x.textContent='…';
   openRep(id).then(function(){if(a==='open'){window.scrollTo(0,0);return}return prep().then(function(o){return o&&(a==='pdf'?makePdf(o):makeDocx(o))})})
-   .catch(function(e){if(!e||e.code!=='declined')alert('Could not open report: '+((e&&e.message)||e))}).then(function(){x.textContent=old})}})}
+   .catch(function(e){if(!e||e.code!=='declined')alert('Could not open report: '+((e&&e.message)||e))}).then(function(){x.textContent=old})}});minfo()}
+async function shareData(name,blob,type,title){var f=new File([blob],name,{type:type});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:title});return}catch(e){if(e&&e.name==='AbortError')return}}
+ await save(name,blob);alert('The file was saved to this phone. Send it from Downloads/Files, for example on WhatsApp.')}
+async function exportRep(id){var r=await tx2(['reports'],'readonly',function(t){return t.objectStore('reports').get(id)});if(!r)throw new Error('Report not found');
+ await shareData('AC-Data-'+id+'.json',new Blob([JSON.stringify({v:1,id:r.id,ql:r.ql,ok:r.ok,pre:!!r.pre,units:r.units})],{type:'application/json'}),'application/json','AC report data')}
+function readText(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){rej(r.error)};r.readAsText(f)})}
+function cleanRec(r){if(!r||!/^\d{4}-\d{2}-\d{2}$/.test(r.id||'')||!Array.isArray(r.units)||!r.units.length)throw new Error('bad');
+ var img=function(s){return typeof s==='string'&&s.indexOf('data:image/')===0?s:''};
+ return {id:r.id,ql:String(r.ql||qlabel(parseIso(r.id))),ok:r.ok!==false,pre:!!r.pre,units:r.units.map(function(u){var st=String(u.st||'');return {n:+u.n,loc:String(u.loc||''),st:st,tp:TYPES[u.tp]?u.tp:defType(st),a:img(u.a),b:img(u.b)}})}}
+async function pair(u){var a=await loadImg(u.a),b=await loadImg(u.b);return [await loadImg(crop(a,1114,1060)),await loadImg(crop(b,1114,1060))]}
+async function makeMonth(share,btn){
+ var ym=$('mm').value;if(!ym){alert('Select the month');return}
+ var all=allRows().filter(function(r){return r.id.slice(0,7)===ym}).sort(function(x,y){return x.id<y.id?-1:1});
+ if(!all.length){alert('No reports found for this month. Import the technician’s files first.');return}
+ var o={lp:await loadImg(LOGO.p),la:await loadImg(LOGO.a)},sc=1.5,d0=parseIso(all[0].id),mon=MN[d0.getMonth()].toUpperCase()+' '+d0.getFullYear(),ql=qlabel(d0);
+ var tot={},qd={};all.forEach(function(r){r.nums.forEach(function(n){tot[n]=1})});
+ allRows().forEach(function(r){if(qlabel(parseIso(r.id))===ql)r.nums.forEach(function(n){qd[n]=1})});
+ var pend=UNITS.map(function(u){return u[0]}).filter(function(n){return !qd[n]});
+ var rows=all.map(function(r){return {a:fmt(parseIso(r.id))+(r.pre?' *':''),b:String(r.nums.length),txt:rng(r.nums)}});
+ rows.push({a:'Pending this quarter',b:String(pend.length),txt:pend.length?rng(pend):'None – all units completed',pend:true});
+ var pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),first=true;
+ var add=function(c,q){var d=c.toDataURL('image/jpeg',q);if(!first)pdf.addPage();first=false;pdf.addImage(d,'JPEG',0,0,210,297)};
+ add(coverPg(o,sc,mon,'MONTHLY REPORT','Monthly Summary Report',[['Quarter',ql,BLUE],['Service days',String(all.length),RED],['Units serviced',String(Object.keys(tot).length),GREEN]]),.9);
+ var pn={v:1};
+ summaryPgs(o,sc,{mon:mon,ql:ql,days:all.length,units:Object.keys(tot).length,qd:Object.keys(qd).length,rows:rows,pre:all.some(function(r){return r.pre})},pn).forEach(function(c){add(c,.88)});
+ var w=all.filter(function(r){return !r.pre}),k=0;
+ for(var q=0;q<w.length;q++){
+  var r=await tx2(['reports'],'readonly',function(t){return t.objectStore('reports').get(w[q].id)});if(!r)continue;
+  var wk={date:parseIso(r.id),ql:r.ql,ok:r.ok,units:r.units};
+  for(var i0=0;i0<wk.units.length;i0+=2){
+   btn.textContent='Preparing… '+(++k)+'/'+Math.ceil(w.reduce(function(s,x){return s+x.count},0)/2);
+   var imgs=[await pair(wk.units[i0])];if(wk.units[i0+1])imgs.push(await pair(wk.units[i0+1]));
+   add(contentPg(o,sc,wk,i0,imgs,pn.v++),.82)}}
+ var bl=pdf.output('blob'),name='Pladis-AC-Monthly-Report-'+ym+'.pdf';
+ if(share){var f=new File([bl],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'AC monthly report'});return}catch(e){if(e&&e.name==='AbortError')return}}}
+ await save(name,bl)}
+function mbtn(id,share){$(id).onclick=async function(){var b=$(id),old=b.textContent;b.disabled=true;b.textContent='Preparing…';try{await makeMonth(share,b)}catch(e){alert('Could not create monthly report: '+((e&&e.message)||e))}b.disabled=false;b.textContent=old}}
+mbtn('mdl',false);mbtn('mshare',true);
+$('mm').value=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0');$('mm').onchange=minfo;
 var ps=null,SH='Share PDF';
 async function shareFile(name,blob){var f=new File([blob],name,{type:'application/pdf'});
  if(!(navigator.canShare&&navigator.canShare({files:[f]}))){await save(name,blob);alert('Sharing is not available in this browser. The PDF was saved; send it from Downloads/Files.');return}
